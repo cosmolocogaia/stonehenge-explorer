@@ -1,0 +1,11 @@
+# Screenshots of the work in progress
+process/
+
+# Settings of the tools on this computer
+.claude/
+
+# Made by npm run site
+site/
+
+node_modules/
+.DS_Store

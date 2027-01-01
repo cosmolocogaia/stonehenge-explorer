@@ -1,0 +1,8 @@
+// A small local server for the viewer.   npm run view   → http://localhost:4173
+// Listens on this computer only. PUT /figures/<name>.jpg saves a picture made by the viewer into analysis/figures.
+import { createServer } from 'node:http'; import { readFile, writeFile } from 'node:fs/promises'; import { extname, normalize, join } from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('..', import.meta.url)), port = +process.env.PORT || 4173, TYPE = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.css': 'text/css', '.md': 'text/plain' };
+createServer(async (q, r) => { try { const path = decodeURIComponent(new URL(q.url, 'http://x').pathname);
+  if (q.method === 'PUT') { const m = /^\/figures\/([a-z0-9-]+\.jpg)$/.exec(path), from = q.headers.origin; if (!m || (from && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(from))) { r.writeHead(403).end(); return; } const b = []; for await (const c of q) b.push(c); await writeFile(join(root, 'analysis/figures', m[1]), Buffer.concat(b)); r.writeHead(204).end(); return; }
+  if (path === '/') { r.writeHead(302, { location: '/viewer/' }).end(); return; } const f = normalize(join(root, path.endsWith('/') ? path + 'index.html' : path)); if (!f.startsWith(root)) { r.writeHead(403).end(); return; }
+  const d = await readFile(f); r.writeHead(200, { 'content-type': (TYPE[extname(f)] || 'application/octet-stream') + '; charset=utf-8', 'cache-control': 'no-store' }).end(d); } catch { r.writeHead(404).end('not found'); } }).listen(port, '127.0.0.1', () => console.log(`Viewer: http://localhost:${port}`));

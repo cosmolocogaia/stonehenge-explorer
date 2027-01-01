@@ -1,0 +1,8 @@
+// Exploratory: how much does the Station Stone answer hang on small choices?   node analysis/explore-stations.mjs
+import { limit, FIT } from '../core/stations.mjs'; import { gapTo } from '../core/marks.mjs'; import { DISC, OBLIQUITY as O, INCLINATION as I } from '../core/moon.mjs';
+const T = [[O, false], [-O, false], [O + I, true], [-O - I, true], [O - I, true], [I - O, true]], sky = (moment, moonOnly) => T.filter((t) => !moonOnly || t[1]).flatMap(([d, moon]) => [1, -1].map((s) => limit(d, s, { moment, moon }))), dirs = [0, 90, 180, 270].map((a) => FIT.short + a);
+const run = (L, tol, D = dirs) => { const h = (t) => D.filter((a) => L.some((s) => gapTo(s, a + t) <= tol)).length, H = Array.from({ length: 1440 }, (_, i) => h(i / 4)); return `${H[0]} of ${D.length} hits, ${(100 * H.filter((v) => v >= H[0]).length / 1440).toFixed(1)} % of turns`; };
+for (const [n, m] of [['gleam', -DISC], ['half', 0], ['whole disc', DISC]]) for (const tol of [1, 2, 3]) console.log(n, `within ${tol}°:`, run(sky(m), tol), '| long sides, Moon only:', run(sky(m, true), tol, [139.8, 319.8]));
+// if the axis is already on the solstice: turn the long sides against a fixed short side, 60–120°
+const L = [-O - I].map((d) => limit(d, 1, { moment: 0 }))[0], N = limit(O + I, -1, { moment: 0 }); console.log('angle that would suit the Moon: rise', (L - FIT.short).toFixed(1), 'set', (N - FIT.short - 180).toFixed(1), 'mean', ((L + N - 180) / 2 - FIT.short).toFixed(1));
+for (const lat of [49, 50, 51.2, 52, 53, 55, 57, 59]) { const o = { lat, hz: () => 0.5, moment: 0 }, s = limit(O, 1, { ...o, moon: false }); console.log(`latitude ${lat}: Moon off the right angle: rise ${(limit(-O - I, 1, o) - s - 90).toFixed(1)}, set ${(limit(O + I, -1, o) - s - 270).toFixed(1)}`); }

@@ -1,0 +1,21 @@
+{
+  "name": "stonehenge",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "view": "node tools/serve.mjs",
+    "site": "node tools/build-site.mjs",
+    "github": "bash tools/publish-github.sh",
+    "test": "node --test test/*.test.mjs",
+    "survey": "node tools/build-survey.mjs",
+    "stars": "node tools/build-stars.mjs",
+    "icon": "node tools/build-icon.mjs",
+    "analysis": "node analysis/run.mjs",
+    "angles": "node analysis/angles.mjs",
+    "marks": "node analysis/marks.mjs",
+    "stations": "node analysis/stations.mjs",
+    "light": "node analysis/light.mjs && node analysis/explore-light.mjs && node analysis/chart-light.mjs",
+    "post": "node analysis/post.mjs && node analysis/explore-post.mjs"
+  }
+}

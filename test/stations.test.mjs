@@ -1,0 +1,7 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { corners, shape, limit, SOUTH_RISE, NORTH_SET, SUNRISE, S94 } from '../core/stations.mjs'; import { riseAz, LIMIT } from '../core/angles.mjs'; import { sunAz } from '../core/marks.mjs';
+const near = (a, b, d) => assert.ok(Math.abs(a - b) <= d, `${a} vs ${b}`);
+test('limits agree with the code of tests 2 and 3', () => { near(SOUTH_RISE(), riseAz(-LIMIT, 1), 0.05); near(NORTH_SET(), riseAz(LIMIT, -1), 0.05); near(SUNRISE(), sunAz(23.98, 1), 0.05); });
+test('first gleam comes before the whole disc: further north at a rise, and last gleam further north at a set', () => { assert.ok(SOUTH_RISE({ moment: -0.26 }) < SOUTH_RISE()); assert.ok(NORTH_SET({ moment: -0.26 }) > NORTH_SET()); });
+test('at the equator with a flat, low horizon a limit is near its declination', () => near(limit(-20, 1, { lat: 0, moon: false, hz: () => 0, moment: 0 }), 110, 0.3));
+test('a true rectangle has an angle of 90°', () => { const r = (e, n) => { const a = 50 * Math.PI / 180; return [e * Math.sin(a) + n * Math.cos(a), e * Math.cos(a) - n * Math.sin(a)]; }; near(shape({ 93: r(-16, -40), 94: r(16, -40), 92: r(-16, 40), 91: r(16, 40) }).angle, 90, 1e-9); });
+test('the corners make a long rectangle round the ring', () => { for (const s of ['A', 'B']) { const q = shape(corners(s)); for (const k of ['93-94', '92-91']) near(q.lengths[k], 33.5, 3); for (const k of ['93-92', '94-91']) near(q.lengths[k], 80, 4); } near(S94[1], 40, 1); });

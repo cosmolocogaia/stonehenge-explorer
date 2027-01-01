@@ -1,0 +1,9 @@
+// The reading page for the reports: ?read=analysis/REPORT-3.md
+import { html } from './markdown.mjs';
+export const REPORTS = [['analysis/REPORT.md', 'Did it measure the Moon’s height in the south?'], ['analysis/REPORT-2.md', 'Was the ring a scale for moonrise and moonset?'], ['analysis/REPORT-3.md', 'Do the stones commemorate the sky, and why 30?'], ['analysis/REPORT-4.md', 'Were the Station Stones set out for the Moon?'], ['analysis/REPORT-5.md', 'Can light and shadow tell the date?'], ['analysis/REPORT-6.md', 'The 21st of each month, and one post with its shadow']];
+const $ = (id) => document.getElementById(id), want = new URLSearchParams(location.search).get('read') || REPORTS[0][0], ok = /^(README|CREDITS|data\/SOURCES|analysis\/[A-Z]+(-\d+)?)\.md$/.test(want), root = new URL('..', location.href);
+for (const [f, t] of REPORTS) { const li = document.createElement('li'), a = Object.assign(document.createElement('a'), { href: `?read=${f}`, textContent: t }); if (f === want) a.setAttribute('aria-current', 'page'); li.append(a); $('list').append(li); }
+if (want === 'data/SOURCES.md') $('src').setAttribute('aria-current', 'page');
+// an address inside a report: another report opens here, everything else as it is
+const link = (a) => { if (/^https?:/i.test(a) || a.startsWith('#')) return a; const u = new URL(a, new URL(want, root)), p = decodeURIComponent(u.pathname.slice(root.pathname.length)); return p.endsWith('.md') ? `?read=${p}` : u.pathname; };
+try { if (!ok) throw 0; const r = await fetch(new URL(want, root)); if (!r.ok) throw 0; $('text').innerHTML = html(await r.text(), link); const h = $('text').querySelector('h1'); if (h) document.title = `${h.textContent} · Stonehenge Explorer`; } catch { $('text').textContent = 'This page could not be found. Please choose a report from the list above.'; }

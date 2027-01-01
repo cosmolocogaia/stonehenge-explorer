@@ -1,0 +1,15 @@
+{
+  "name": "Stonehenge Explorer",
+  "short_name": "Stonehenge",
+  "description": "Walk around Stonehenge as it may have looked in 2500 BC and move the Sun, the Moon and the stars.",
+  "start_url": "../",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#10140c",
+  "theme_color": "#14190f",
+  "icons": [
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

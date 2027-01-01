@@ -1,0 +1,5 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { shadow, sunOn, tipError, waits } from '../core/post.mjs'; import { SOUTH } from '../core/sun.mjs';
+test('midday shadow: a 4 m post, by plain geometry', () => { const lat = 51.179, o = 23.98, r = Math.PI / 180; assert.ok(Math.abs(shadow(sunOn(0).el) - 4 * Math.tan((lat - o) * r)) < 0.01); assert.ok(Math.abs(shadow(sunOn(SOUTH).el) - 4 * Math.tan((lat + o) * r)) < 0.15); });
+test('the shadow falls on the line that was asked for', () => { for (const a of [-20, 5, 30]) { const s = sunOn(90, a); assert.ok(Math.abs(s.az - 180 - a) < 0.01); assert.ok(a < 0 ? s.hour < 12 : s.hour > 12); } });
+test('midday is the shortest shadow of the day', () => { const s = (a) => shadow(sunOn(60, a).el); assert.ok(s(0) < s(3) && s(0) < s(-3)); });
+test('worse eyes wait longer; the solstice is the slow time', () => { const m = (L) => L.reduce((a, b) => a + b, 0) / L.length, a = waits(), b = waits({ eye: 0.27 }); assert.ok(m(b) > m(a)); assert.ok(a[0] > a[90] && a[170] > a[90]); assert.ok(tipError(15) > tipError(60)); });
