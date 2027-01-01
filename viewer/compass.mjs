@@ -1,4 +1,4 @@
-// A compass rose lying on the ground round the stone ring: 32 winds, a star of 16 points, a ring of degrees.
+// A compass lying on the ground round the stone ring: a ring of degrees, and in the middle a small rose with 32 winds and a star of 16 points.
 //   drawCompass(g, C, k, { stones, gy, strength, free, text, plain })   plain: only N E S W, when other marks write round the ring
 //   C: camera, k: size of a screen dot, strength 0…1, minimal: the same degrees and winds in one narrow band beside the stones, without the star
 //   drawHorizon(g, C, k, { strength, text, plain, minimal })   the same compass for someone who looks straight up: a ring just outside the horizon
@@ -6,7 +6,7 @@
 // it covers, so this hides exactly what a stone hides. Last, it is laid over the picture as strongly as asked.
 import { dirOf, projectDir, D2R } from '../core/scene.mjs';
 const NEAR = 0.05, GOLD = '#ffcf7a', PALE = '#fff0cc', DARK = '#2b1c07', PAPER = '#f3eedd', sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const BAND = [17.4, 18.9], NUMBERS = 20.1, TIP = 21.6, LETTER = 23.4;   // metres from the centre; the stone ring ends at about 16
+const BAND = [17.4, 18.9], NUMBERS = 20.1, TIP = 21.6, LETTER = 23.4, ROSE = 5;   // metres from the centre; the stone ring ends at about 16. ROSE: the rose in the middle
 const SLIM = [17.7, 18.4], ROW = 19.2, MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';   // the narrow band, and its row of letters and numbers
 export const REACH = LETTER + 1.8, SLIM_REACH = ROW + 1.8;   // how far out the letters go
 const WINDS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -40,12 +40,12 @@ export function drawCompass(g, C, k, { stones, gy, strength, free, text, plain, 
   function rose() {
   // the ring of degrees: a soft dark band, so that the marks can be read on grass and in shadow
   for (let a = 0; a < 360; a += 5) fill([at(a, BAND[0]), at(a + 5, BAND[0]), at(a + 5, BAND[1]), at(a, BAND[1])], '#14190f70');
-  // 32 winds
-  const winds = (from, step, p) => Array.from({ length: 360 / step }, (_, i) => ray(from + i * step, p, BAND[0]));
-  lines(winds(5.625, 11.25, 7), '#ffcf7a59', 0.8); lines(winds(11.25, 22.5, 5), '#ffcf7a8c', 0.9); lines(winds(0, 22.5, 0), '#ffcf7abf', 1.2);
+  // 32 winds, as long as the rose
+  const Z = ROSE / BAND[0], winds = (from, step, p) => Array.from({ length: 360 / step }, (_, i) => ray(from + i * step, p * Z, ROSE));
+  lines(winds(5.625, 11.25, 7), '#ffcf7a59', 0.6); lines(winds(11.25, 22.5, 5), '#ffcf7a8c', 0.7); lines(winds(0, 22.5, 0), '#ffcf7abf', 0.8);
   // the star: long points over short ones, each half light and half dark
-  for (const [first, step, long, wide] of [[22.5, 45, 7.2, 1.5], [45, 90, 10, 1.9], [0, 90, 14.2, 2.3]]) for (let a = first; a < 360; a += step) { const w = step === 90 ? 45 : 22.5, o = at(0, 0), tip = at(a, long); fill([o, at(a - w, wide), tip], '#ffcf7acc'); fill([o, at(a + w, wide), tip], '#2b1c07b8'); lines([[at(a - w, wide), tip], [tip, at(a + w, wide)], [o, tip]], GOLD, 1); }
-  circle(5.2, '#ffcf7a99', 1); circle(BAND[0], GOLD, 1.5); circle(BAND[1], GOLD, 1.5); circle(BAND[1] + 0.35, '#ffcf7a99', 0.8);
+  for (const [first, step, long, wide] of [[22.5, 45, 7.2, 1.5], [45, 90, 10, 1.9], [0, 90, 14.2, 2.3]]) for (let a = first; a < 360; a += step) { const w = step === 90 ? 45 : 22.5, o = at(0, 0), tip = at(a, long * Z), l = at(a - w, wide * Z), m = at(a + w, wide * Z); fill([o, l, tip], '#ffcf7acc'); fill([o, m, tip], '#2b1c07b8'); lines([[l, tip], [tip, m], [o, tip]], GOLD, 0.7); }
+  circle(5.2 * Z, '#ffcf7a99', 0.7); circle(BAND[0], GOLD, 1.5); circle(BAND[1], GOLD, 1.5); circle(BAND[1] + 0.35, '#ffcf7a99', 0.8);
   // degrees: every one where there is room, then fives and tens
   const one = [], five = [], ten = [];
   for (let a = 0; a < 360; a++) { const t = a % 10 === 0 ? ten : a % 5 === 0 ? five : one; if (t === one && room(a) < 3) continue; if (t === five && room(a) < 0.7) continue; t.push(ray(a, t === ten ? BAND[0] : t === five ? 17.95 : 18.4, BAND[1])); }

@@ -4,6 +4,7 @@ import { model, INFO, groundY } from '../core/survey.mjs'; import { sunAt, sunri
 fill(document); const $ = (id) => document.getElementById(id), stage = $('stage'), view = $('view'), marks = $('marks'), g = marks.getContext('2d');
 const fail = (e) => { $('err').hidden = false; $('err').textContent = 'The viewer could not start.\n' + (e.message || e); console.error(e); };
 const S = { body: 'sun', day: 0, hour: 9.5, decl: KEYS[0].decl, mh: 0, evidence: false, today: false, lintel11: true, bluestones: false, ring: true, trilithons: true, outer: true, numbers: false, ground: false, compass: false, blend: 70, constellations: false, ecliptic: false, yearBand: false, equator: false, galaxy: false, galaxyYear: false, moonPaths: false, poles: false, grid: false, meridian: false, aims: false, ray: true, wire: false, front: false, spine: false, names: true, dates: true, width: 0.5, rose: 'classic', format: 'free', title: true, head: null, skyMarks: false, scale: false, twelve: false, stationLines: false, week: false, months: false, post: false, holes: false, dateStyle: 'full', selected: null, note: null, lock: null, moonLock: 'due south', play: false, speed: 7, pace: 0.5, part: 0, clouds: null };   // ray: ray tracing; wire: the stones only as edges; front: only the edges that no stone hides; spine: only as a path through their centres; names, dates: the words and the dates on the lines of the sky; width: how wide those lines are, 1 = as in links that do not say; rose: the design of the compass, classic or minimal; format: the shape of the saved picture (format.mjs), with a frame unless 'free'; title: the name of the view (head) in the frame; play: 'year', the days run by themselves, speed = days in a second, or 'hours', pace = hours in a second; part = how far the Sun is on its way to the next day; lock: the hour follows sunrise, midday or sunset as the day changes; moonLock: the same for the Moon, as its swing changes
+if (matchMedia('(pointer: coarse)').matches) S.ray = false;             // phones and tablets start without ray tracing
 const START = { ...S };                                                 // what the clear and reset buttons go back to
 const cam = { walk: false, target: [0, 1.6, 0], dist: 46, az: 200, el: 24, fov: 46, x: 0, z: 0, yaw: 180, pitch: 8, wfov: 70, eye: 1.6, zenith: false, edge: 106, low: 0.3 };   // zenith: lying on the ground and looking straight up; edge: how far down from the zenith the short side of the picture reaches (degrees); low: how high the eye is then, metres
 Object.assign(S, MEMORY.settings()); const keep = MEMORY.keep;          // what the visitor chose last time (memory.mjs)
@@ -171,13 +172,18 @@ function pass(now) {
   S.clouds += s * 0.3; let d = S.day + S.part + s * S.speed; if (d >= 365) d -= 365; const day = Math.floor(d); S.part = d - day; if (day !== S.day) { S.day = day; hold(); $('day').value = S.day; $('hour').value = S.hour; }
 }
 function frame() {
-  timer = 0; const now = performance.now(); if (keys.size) walk(); if (S.play) pass(now); const [w, h, k] = fit(), move = now < moving || keys.size > 0, sc = move ? quick : still, W = Math.max(64, Math.round(w * Math.min(k, 1.5) * sc)), H = Math.max(48, Math.round(h * Math.min(k, 1.5) * sc));
+  timer = 0; if (lost) return; const now = performance.now(); if (keys.size) walk(); if (S.play) pass(now); const [w, h, k] = fit(), move = now < moving || keys.size > 0, sc = move ? quick : still, W = Math.max(64, Math.round(w * Math.min(k, 1.5) * sc)), H = Math.max(48, Math.round(h * Math.min(k, 1.5) * sc));
   if (view.width !== W || view.height !== H) { view.width = W; view.height = H; dirty = true; }
   const C = lens(W, H); try { R.step({ C, w: W, h: H, sky: sky(), look: LOOK, slope: [INFO.slope.e, -INFO.slope.n], fresh: dirty || move, count: S.ray ? (S.play ? 2 : 1) : 2, ev: EV_(), ray: S.ray }); R.finish(); } catch (e) { return fail(e); }
   const ms = performance.now() - now; if (move) quick = clamp(quick * clamp(Math.sqrt(28 / ms), 0.8, 1.2), S.ray ? 0.22 : 0.55, 1); else if (R.samples > (S.ray ? 1 : 2) && R.samples < 5 && ms > 160) { still = clamp(still * Math.sqrt(120 / ms), 0.45, 1); }
   if (dirty || move) { g.setTransform(1, 0, 0, 1, 0, 0); readout(); drawMarks(lens(marks.width, marks.height), k); } dirty = false;
-  if (move || R.samples < (S.ray ? 72 : 48)) timer = requestAnimationFrame(frame); else shown = 'done';
+  if (move || R.samples < Math.min(R.max, S.ray ? 72 : 48)) timer = requestAnimationFrame(frame); else shown = 'done';
 }
+
+// a phone can take the 3D view away: in the background, to save memory, or because the picture was too much work. Then it is made again; if it was lost while you looked, without ray tracing
+let lost = 0;
+view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (S.ray && !document.hidden) { S.ray = false; keep('ray', false); quick = 1; sync(); } lost = setTimeout(() => fail(new Error('The browser closed the 3D view. Please load the page again.')), 8000); });
+view.addEventListener('webglcontextrestored', () => { clearTimeout(lost); lost = 0; $('err').hidden = true; still = 1; try { R = createRenderer(view); build(); } catch (e) { fail(e); } });
 
 // ── hands ──
 const pts = new Map(); let down = null, pinch = 0;
@@ -296,13 +302,16 @@ $('reset').onclick = () => { play(false); before = null; lying = ''; for (const 
 // everything as on the first visit, but without the welcome: also the stones, the drawing style and the settings
 $('defaults').onclick = () => { MEMORY.forget(); play(false); before = null; lying = ''; const f0 = S.format; Object.assign(S, START); quick = 0.5; still = 1; if (f0 !== S.format) frameOf(S.format); go('Overview'); const b = $('defaults').lastElementChild; b.textContent = 'Done'; setTimeout(() => (b.textContent = 'Reset everything'), 2000); };
 addEventListener('resize', () => touch());
+// the title row and the camera bar are as high as their text: some browsers on phones enlarge it with the text size of the phone
+const heights = new ResizeObserver(() => { for (const [name, e] of [['--head', $('panel').querySelector('header')], ['--cams', $('cams').firstElementChild]]) document.body.style.setProperty(name, `${e.offsetHeight}px`); touch(); }); heights.observe($('panel').querySelector('header')); heights.observe($('cams').firstElementChild);
 $('tour').onclick = () => { step(1); if (small()) fold(true); };
 $('share').onclick = async () => { const url = `${location.href.split('#')[0]}#${write(cam, S)}`; history.replaceState(null, '', url); try { await navigator.clipboard.writeText(url); const w = $('share').lastElementChild; w.textContent = 'Link copied'; setTimeout(() => (w.textContent = 'Copy link'), 2000); } catch { prompt('Copy this link:', url); } };
 const small = () => matchMedia('(max-width: 520px)').matches;
 function open(link) { const q = read(link); if (!q) return false; go('Overview'); Object.assign(cam, q.cam); Object.assign(S, q.S); for (const b of buttons()) b.setAttribute('aria-pressed', false); hold(); sync(); build(); help(); return true; }
 addEventListener('hashchange', () => open(location.hash));
 // where you were in this tab. A link you follow comes first; after a reload the link is still in the address, but you have moved on
-function resume() { const was = MEMORY.view(), type = performance.getEntriesByType('navigation')[0]?.type; if (!was || (read(location.hash) && type !== 'reload' && type !== 'back_forward') || !open(was.view)) return false; if (was.tour >= 0 && was.tour < TOUR.length) { tour = was.tour; card(); } return true; }
+function resume() { const was = MEMORY.view(), type = performance.getEntriesByType('navigation')[0]?.type; if (!was || (read(location.hash) && type !== 'reload' && type !== 'back_forward') || !open(was.view)) return false; if (cam.zenith) before = Object.fromEntries(NIGHTLY.map((f) => [f, START[f]]));   // the lines of the sky go off again when you leave it
+  if (was.tour >= 0 && was.tour < TOUR.length) { tour = was.tour; card(); } return true; }
 const leave = () => { if (R) MEMORY.leave(write(cam, S), tour); }; addEventListener('pagehide', leave); document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 
 // a finished picture of what is set now, w × h, with its marks (k: size of a screen dot) → a canvas. Nothing else is drawn meanwhile
@@ -330,4 +339,4 @@ $('png').onclick = async () => {
   try { const file = await png((q) => say(`Saving ${Math.round(q * 100)} %`)), a = document.createElement('a'), view_ = buttons().find((q) => q.getAttribute('aria-pressed') === 'true')?.textContent || { around: 'around', above: 'above', walk: 'among the stones', sky: 'looking up' }[camera()]; a.href = URL.createObjectURL(file); a.download = `${['stonehenge', view_, $('dDate').textContent, FORMATS[S.format] ? S.format : ''].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); say('Saved'); }
   catch (e) { console.error(e); say('Could not save'); } b.disabled = false; setTimeout(() => say('Save PNG'), 2500);
 };
-try { R = createRenderer(view); if (small()) fold(true); if (!resume() && !open(location.hash)) { if (MEMORY.seen()) go('Overview'); else step(0); } window.viewer = { S, cam, go, step, open, play, shot, png, sync, build, touch, lens, seenAt, free, sky, VIEWS, renderer: R, get stones() { return stones; }, get state() { return { samples: R.samples, quick, still, size: [view.width, view.height], shown }; } }; } catch (e) { fail(e); }
+try { R = createRenderer(view); if (small()) fold(true); if (!resume() && !open(location.hash)) { if (MEMORY.seen()) go('Overview'); else step(0); } window.viewer = { S, cam, go, step, open, play, shot, png, sync, build, touch, lens, seenAt, free, sky, VIEWS, get renderer() { return R; }, get stones() { return stones; }, get state() { return { samples: R.samples, quick, still, size: [view.width, view.height], shown }; } }; } catch (e) { fail(e); }
